@@ -1,6 +1,6 @@
 // client：Fabric Mod，采用 Fabric Loom 1.14 + Mojang mappings（1.21.11 是最后混淆版本）。
 plugins {
-    id 'fabric-loom' version '1.14-SNAPSHOT'
+    id 'fabric-loom' version '1.14.0-alpha.12'
     id 'java'
 }
 

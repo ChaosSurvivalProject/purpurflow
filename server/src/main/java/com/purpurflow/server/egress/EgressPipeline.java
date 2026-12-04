@@ -55,9 +55,10 @@ public final class EgressPipeline {
             return false;
         }
         if (queue.size() >= maxQueue) {
+            // 淘汰"最低优先级、同优先级中最旧（order 最小）"的元素；reversed 使 max 命中 order 最小者
             Entry tail = queue.stream()
                     .max(java.util.Comparator.<Entry>comparingInt(e -> e.priority.level())
-                            .thenComparingLong(e -> e.order))
+                            .thenComparing(java.util.Comparator.comparingLong(Entry::order).reversed()))
                     .orElse(null);
             if (tail == null || priority.level() >= tail.priority.level()) {
                 droppedByFullQueue++;

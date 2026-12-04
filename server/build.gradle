@@ -1,4 +1,9 @@
 // server：Purpur 插件，仅用官方 API（compileOnly purpur-api），不碰 NMS。
+//
+// 修复 P0 交付缺陷：
+//  1) 用真实 purpur-api 编译（旧产物用 stub 编译 → NoSuchMethodError）；
+//  2) 把 common 模块类打进同一个 jar（旧产物缺 common → NoClassDefFoundError）；
+//  3) jar 内嵌 config.yml（saveDefaultConfig 需要；旧产物只有 purpurflow.yml → 启用失败）。
 plugins {
     id 'java-library'
 }
@@ -14,4 +19,15 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+// 把 common 的生产类与资源合并进 server jar，形成自包含插件（H1 零额外依赖）。
+jar {
+    dependsOn project(':common').tasks.named('classes')
+    from(project(':common').sourceSets.main.output)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    // 关键：config.yml 已作为本模块资源存在，saveDefaultConfig() 可找到
+    from('src/main/resources') {
+        include 'config.yml'
+    }
 }

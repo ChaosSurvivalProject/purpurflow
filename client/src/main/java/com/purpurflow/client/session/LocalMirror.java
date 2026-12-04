@@ -20,12 +20,18 @@ public final class LocalMirror {
         return true;
     }
 
-    /** 应用全量快照（重连兜底），先清空再重建。 */
+    /** 应用全量快照（重连兜底）：先清空旧状态与去重窗口，再重建，避免陈旧字段残留。 */
     public void applyFull(Delta fullDelta) {
         dedup.clear();
-        // Snapshot 未提供 clear，这里以全量覆盖语义应用（高版本胜出）；骨架阶段直接重建引用需外部配合
+        snapshot.clear();
         snapshot.apply(fullDelta);
+        // 全量快照的 baseSeq 即为新的状态基线，后续 ACK 以它为下界
+        ackBaseline = fullDelta.baseSeq();
     }
+
+    private long ackBaseline = -1;
+
+    public long ackBaseline() { return ackBaseline; }
 
     public Snapshot snapshot() { return snapshot; }
 }

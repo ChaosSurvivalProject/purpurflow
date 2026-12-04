@@ -6,7 +6,8 @@ package com.purpurflow.common.state;
 public final class SeqTracker {
     private long next;
 
-    public SeqTracker() { this(0L); }
+    // 从 1 开始：seq=0 保留为"未分配/无效"哨兵，避免首帧 seq 与旧的"写死 0"缺陷混淆
+    public SeqTracker() { this(1L); }
     public SeqTracker(long initial) { this.next = initial; }
 
     /** 取下一个 seq 并自增。 */

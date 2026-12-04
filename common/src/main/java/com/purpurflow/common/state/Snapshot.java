@@ -45,4 +45,7 @@ public final class Snapshot {
     }
 
     public int size() { return fields.size(); }
+
+    /** 清空全部字段（FULL_SNAPSHOT 应用前调用，保证旧状态不残留）。 */
+    public void clear() { fields.clear(); }
 }

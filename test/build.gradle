@@ -24,6 +24,7 @@ sourceSets {
                 '../common/src/main/java',
                 '../server/src/main/java',
                 '../client/src/main/java',
+                '../velocity/src/main/java/com/purpurflow/velocity/state', // 仅纯 Java 的共享状态存储
                 'stubs'
             ]
         }

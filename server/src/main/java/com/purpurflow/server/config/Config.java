@@ -45,7 +45,7 @@ public final class Config {
 
         this.resumeSeqLogLength = c.getInt("resume.seq-log-length", 512);
         this.resumeSnapshotTtlSec = c.getInt("resume.snapshot-ttl-sec", 300);
-        this.handshakeTimeoutMs = c.getLong("handshake.timeout-ms", 3000L);
+        this.handshakeTimeoutMs = c.getLong("handshake.timeout-ms", 8000L);
         this.fragmentChunkBytes = c.getInt("fragment.chunk-bytes", 0);
 
         this.maxFrameBytes = c.getInt("security.max-frame-bytes", 1_048_576);

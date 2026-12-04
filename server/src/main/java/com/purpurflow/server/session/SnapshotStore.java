@@ -22,6 +22,13 @@ public final class SnapshotStore {
 
     private record LoggedDelta(long seq, Delta delta) {}
 
+    /** 最近一次追加的 seq；无状态返回 -1。供 ResumeService 动态判定是否需要补偿。 */
+    public synchronized long latestSeq(UUID session) {
+        Entry e = store.get(session);
+        if (e == null || e.log.isEmpty()) return -1;
+        return e.log.peekLast().seq();
+    }
+
     public SnapshotStore(int seqLogLength, int ttlSec) {
         this.seqLogLength = seqLogLength;
         this.ttlSec = ttlSec;

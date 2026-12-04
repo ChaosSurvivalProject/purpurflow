@@ -30,9 +30,11 @@ resume:
   seq-log-length: 512
   snapshot-ttl-sec: 300
 
-# H5 握手超时（毫秒），超时即降级不阻塞进服
+# H5 握手超时（毫秒），超时即降级不阻塞进服。
+# 修复：3 秒过短，客户端 JOIN 稍晚发 HELLO 就被永久降级；放宽到 8 秒，
+# 且 InboundDispatcher 额外给 5 秒迟到补握手宽限期。
 handshake:
-  timeout-ms: 3000
+  timeout-ms: 8000
 
 # 分片大小（字节），0 = 运行时探测（不硬编码）
 fragment:

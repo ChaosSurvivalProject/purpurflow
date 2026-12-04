@@ -1,6 +1,18 @@
+// 修复 P2：插件解析源。原项目缺 pluginManagement，且 fabric-loom 版本 1.14-SNAPSHOT 不存在。
+pluginManagement {
+    repositories {
+        // fabric-loom 的 marker 与实现都在 fabric maven，必须显式声明并优先于 plugin portal。
+        maven { name = 'fabric'; url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
+        maven { name = 'tencent'; url = 'https://mirrors.tencent.com/nexus/repository/maven-public/' }
+    }
+}
+
 rootProject.name = 'purpurflow'
 
 include 'common'
 include 'server'
-include 'client'
 include 'test'
+include 'velocity'
+// client 用 Fabric Loom，其插件实现需从 fabric maven 解析；若构建机无网络可临时注释此行。
+include 'client'

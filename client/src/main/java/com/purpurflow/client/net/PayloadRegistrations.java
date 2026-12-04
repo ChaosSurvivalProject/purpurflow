@@ -10,13 +10,14 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 public final class PayloadRegistrations {
     private PayloadRegistrations() {}
 
+    /** 与服务端 security.max-frame-bytes 保持一致，避免声明超过服务端可接受上限。 */
+    public static final int MAX_FRAME_BYTES = 1_048_576; // 1 MiB，与 purpurflow.yml 一致
+
     public static void register() {
-        // 下行：使用官方 registerLarge，允许超过 vanilla 单包限制的帧（分包由 Fabric 处理）
-        // DATA_MAX 为运行时协商值；此处给保守上界，实际由 HELLO_ACK.serverMaxChunk 覆盖。
-        PayloadTypeRegistry.playS2C().registerLarge(
-                FlowPayload.TYPE, FlowPayload.CODEC, 4 * 1024 * 1024);
-        // 上行：普通注册，受 32 KiB 限制，业务侧分片
-        PayloadTypeRegistry.playC2S().register(
-                FlowPayload.TYPE, FlowPayload.CODEC);
+        // 下行：普通注册。帧大小受 HELLO_ACK.serverMaxChunk 协商限制（≤1 MiB，vanilla 下行上限内），
+        // 不使用 registerLarge(4MB)——那会声明一个服务端根本不会发送的 4 MiB 上限，属误导性配置（修复 R-14）。
+        PayloadTypeRegistry.playS2C().register(FlowPayload.TYPE, FlowPayload.CODEC);
+        // 上行：普通注册，受 32 KiB 限制，大帧由业务侧分片（Fragmenter/Reassembler）
+        PayloadTypeRegistry.playC2S().register(FlowPayload.TYPE, FlowPayload.CODEC);
     }
 }

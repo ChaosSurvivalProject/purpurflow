@@ -22,11 +22,12 @@ public final class PriorityQueue {
     /** 入队。队列满时：若新帧优先级更高则替换最低优先级元素，否则丢弃返回 false。 */
     public boolean offer(Frame frame, Priority priority) {
         if (queue.size() >= maxSize) {
-            // 修复 R-08：删除无用的 queue.peek()（最小堆 peek 返回最高优先级，与语义无关）。
-            // 真正要替换的是"优先级数值最大（最低优先级）、同优先级最旧"的队尾元素。
+            // 修复：要替换的是"优先级数值最大（最低优先级）、同优先级中最旧（order 最小）"的元素。
+            // thenComparingLong(order) 会让 max 挑到 order 最大的"最新"元素，语义相反；
+            // 需用 reversed() 使同优先级下 order 最小者被视为 max → 淘汰最旧。
             Entry tail = queue.stream()
                     .max(Comparator.comparingInt((Entry e) -> e.priority.level())
-                            .thenComparingLong(Entry::order))
+                            .thenComparing(Comparator.comparingLong(Entry::order).reversed()))
                     .orElse(null);
             if (tail == null || priority.level() >= tail.priority.level()) return false;
             queue.remove(tail);

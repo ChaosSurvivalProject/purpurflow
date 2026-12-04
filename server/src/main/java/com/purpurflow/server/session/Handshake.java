@@ -81,6 +81,9 @@ public final class Handshake {
 
     public void close(UUID playerId) { sessions.remove(playerId); }
 
+    /** 插件禁用时清空全部会话，避免重载/关闭后残留（R-12）。 */
+    public void closeAll() { sessions.clear(); }
+
     private Capability serverCapability() {
         int features = Capability.FEATURE_ZIGZAG | Capability.FEATURE_DICT | Capability.FEATURE_DELTA
                 | Capability.FEATURE_LARGE_PAYLOAD;

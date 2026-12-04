@@ -1,0 +1,26 @@
+// velocity：VC（Velocity 群组服）架构配套代理插件。
+// 职责：在代理层显式转发 purpurflow:main，并维护跨后端共享的会话状态与单调递增 epoch，
+// 保证 H4（切服/重连补偿）在多服场景下不丢失。
+plugins {
+    id 'java-library'
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+dependencies {
+    compileOnly 'com.velocitypowered:velocity-api:3.4.0'
+    annotationProcessor 'com.velocitypowered:velocity-api:3.4.0'
+    api project(':common')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    dependsOn project(':common').tasks.named('classes')
+    from(project(':common').sourceSets.main.output)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
