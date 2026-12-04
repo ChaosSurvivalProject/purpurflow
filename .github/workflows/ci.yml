@@ -73,3 +73,13 @@ jobs:
       - name: 授权 Gradle Wrapper
         run: chmod +x gradlew
       - run: ./gradlew :client:build --no-daemon
+      - name: 校验 mod jar 内含共享协议类（防 NoClassDefFoundError 回归）
+        run: |
+          JAR=$(ls client/build/libs/*-maint*.jar | head -1)
+          echo "检查 $JAR"
+          for c in com/purpurflow/common/protocol/FrameCodec.class \
+                   com/purpurflow/common/state/DeltaCodec.class \
+                   com/purpurflow/common/control/ControlFrame.class; do
+            unzip -l "$JAR" | grep -q "$c" || { echo "缺少共享类 $c，客户端运行时会 NoClassDefFoundError"; exit 1; }
+          done
+          echo "共享协议类已打包，客户端 JAR 完整"

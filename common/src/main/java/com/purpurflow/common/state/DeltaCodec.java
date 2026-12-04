@@ -47,6 +47,19 @@ public final class DeltaCodec {
     /** 从字节解码 delta；任何越界/非法长度都抛 {@link FrameException}，由上层计入安全计数后丢弃。 */
     public static Delta decode(byte[] bytes) {
         if (bytes == null || bytes.length < 2) throw new FrameException("delta 载荷过短");
+        // 修复 S2：恶意/截断载荷不得泄漏 BufferUnderflowException；非法字段 id（DirtyBitmap
+        // 仅支持 0..63）不得泄漏 IllegalArgumentException（BitPacker.set 抛）。全部收敛为
+        // FrameException，由调用方计入安全计数后静默丢弃（H5 安全边界）。
+        try {
+            return decode0(bytes);
+        } catch (FrameException e) {
+            throw e;
+        } catch (java.nio.BufferUnderflowException | IllegalArgumentException e) {
+            throw new FrameException("delta 载荷越界或字段非法", e);
+        }
+    }
+
+    private static Delta decode0(byte[] bytes) {
         ByteBuffer buf = ByteBuffer.wrap(bytes);
         long baseSeq = VarInts.readVarLong(buf);
         int count = VarInts.readVarInt(buf);
@@ -54,6 +67,7 @@ public final class DeltaCodec {
         Delta d = new Delta(baseSeq);
         for (int i = 0; i < count; i++) {
             int key = VarInts.readVarInt(buf);
+            if (key < 0 || key >= 64) throw new FrameException("delta 字段 id 越界: " + key);
             long value = VarInts.zigZagDecode(VarInts.readVarLong(buf));
             long version = VarInts.readVarLong(buf);
             d.put(key, value, version);

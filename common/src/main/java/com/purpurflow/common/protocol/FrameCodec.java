@@ -1,6 +1,7 @@
 package com.purpurflow.common.protocol;
 
 import java.nio.ByteBuffer;
+import java.nio.BufferUnderflowException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.CRC32;
@@ -89,6 +90,19 @@ public final class FrameCodec {
         if (bytes == null || bytes.length < 8) throw new FrameException("帧过短");
         if (bytes.length > maxFrameBytes) throw new FrameException("帧超过上限: " + bytes.length);
 
+        // 修复 S1：恶意/截断帧不得把 BufferUnderflowException、IndexOutOfBoundsException
+        // 等运行时异常抛到主线程（H5 安全边界）。任何解析越界统一收敛为 FrameException，
+        // 由调用方计入安全计数后静默丢弃。FrameException 本身不被重复包装。
+        try {
+            return decodeFrame0(bytes);
+        } catch (FrameException e) {
+            throw e;
+        } catch (BufferUnderflowException | IndexOutOfBoundsException | IllegalArgumentException e) {
+            throw new FrameException("帧解析越界或字段非法", e);
+        }
+    }
+
+    private Frame decodeFrame0(byte[] bytes) {
         ByteBuffer buf = ByteBuffer.wrap(bytes);
         if ((buf.get() & 0xFF) != Frame.MAGIC0 || (buf.get() & 0xFF) != Frame.MAGIC1) {
             throw new FrameException("magic 不匹配");

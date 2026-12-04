@@ -77,6 +77,9 @@ public final class InboundDispatcher implements PluginMessageListener {
 
     public boolean egressEnabled() { return egressEnabled; }
     public EgressPipeline pipeline(UUID id) { return egress.get(id); }
+    /** 测试/诊断用：暴露握手与快照存储以验证 seq 一致性。 */
+    public Handshake getHandshake() { return handshake; }
+    public SnapshotStore getSnapshots() { return snapshots; }
 
     /** 由插件在 channel 可写/定时 tick 时调用：排空指定玩家的出站队列。 */
     public int drain(Player player, int maxFrames) {
@@ -180,8 +183,17 @@ public final class InboundDispatcher implements PluginMessageListener {
     public void pushDelta(Player player, Delta delta) {
         PerPlayerSession s = handshake.session(player.getUniqueId());
         if (s == null || !s.canSendEnhanced(egressEnabled)) return;
-        if (snapshots != null) snapshots.append(player.getUniqueId(), s.seq().current(), delta);
-        if (!delta.isEmpty()) sendDataFrame(player, s, FrameType.DELTA, DeltaCodec.encode(delta));
+        // 修复 S4：日志 seq 必须与承载该 delta 的帧 seq 严格一致。旧实现 append 用
+        // current()（上一帧 seq），sendDataFrame 内部再 next()（当前帧 seq），两者差 1，
+        // 导致 RESUME 时 deltasAfter(ack) 漏掉最后一条未确认 delta。现在先分配一次 seq，
+        // 日志与帧共用同一值。
+        if (delta.isEmpty()) {
+            // 空 delta 不占帧序号，也不写日志，避免制造 seq 空洞干扰恢复判定
+            return;
+        }
+        long seq = s.seq().next();
+        if (snapshots != null) snapshots.append(player.getUniqueId(), seq, delta);
+        sendDataFrame(player, s, FrameType.DELTA, DeltaCodec.encode(delta), seq);
     }
 
     private void sendControl(Player player, PerPlayerSession s, FrameType type, byte[] payload) {
@@ -193,8 +205,13 @@ public final class InboundDispatcher implements PluginMessageListener {
     }
 
     private void sendDataFrame(Player player, PerPlayerSession s, FrameType type, byte[] payload) {
+        sendDataFrame(player, s, type, payload, s.seq().next());
+    }
+
+    /** 使用调用方已分配的 seq 发送数据帧，保证日志 seq 与帧 seq 一致（S4）。 */
+    private void sendDataFrame(Player player, PerPlayerSession s, FrameType type, byte[] payload, long seq) {
         int flags = Flags.RELIABLE_ORDERED | Flags.PRI_STATE;
-        Frame frame = Frame.data(s.sessionId(), s.seq().next(), s.lastAckSeq(), dictVersion, flags,
+        Frame frame = Frame.data(s.sessionId(), seq, s.lastAckSeq(), dictVersion, flags,
                 java.util.List.of(new Message(type, payload)));
         emit(player, frame, Priority.STATE);
     }

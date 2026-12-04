@@ -14,8 +14,19 @@ dependencies {
     modImplementation 'net.fabricmc:fabric-loader:0.18.1'
     modImplementation "net.fabricmc.fabric-api:fabric-api:0.139.4+1.21.11"
 
-    // 双端共享协议模块（纯 Java，零 MC 依赖）
-    implementation project(':common')
+}
+
+// 双端共享协议模块（纯 Java，零 MC 依赖）。
+// 关键修复：Fabric mod 运行时不会从编译 classpath 加载普通 jar 依赖，必须把 common 的
+// 源码直接纳入本 mod 的 sourceSet，交给 Loom 一起编译+remap 打进 mod jar，
+// 否则客户端一碰到 FrameCodec/DeltaCodec 就 NoClassDefFoundError。
+// 因此这里不再用 implementation project(':common')（那样类不会进 jar，还会造成重复类）。
+sourceSets {
+    main {
+        java {
+            srcDir '../common/src/main/java'
+        }
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {

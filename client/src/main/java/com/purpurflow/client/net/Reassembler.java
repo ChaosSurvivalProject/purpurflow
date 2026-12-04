@@ -26,9 +26,13 @@ public final class Reassembler {
 
     private static final int MAX_FRAGMENTS = 1 << 16; // 单片上限 65536，防恶意 index 撑爆内存
 
+    /** 修复 S3：用完整 session+seq 复合 key，取代被截断为 20 位的位拼接，
+     *  避免 seq 高位不同的帧（相差 2^20 的整数倍）碰撞到同一重组槽。 */
+    private record Key(long session, long seq) {}
+
     private final int maxBuffered;
     private final long timeoutMs;
-    private final Map<Long, Part> pending = new HashMap<>();
+    private final Map<Key, Part> pending = new HashMap<>();
 
     public Reassembler(int maxBuffered, long timeoutMs) {
         this.maxBuffered = maxBuffered;
@@ -44,7 +48,7 @@ public final class Reassembler {
      */
     public byte[] accept(Frame frame, byte[] rawFrameBytes) {
         evictExpired();
-        long key = (frame.session() << 20) ^ (frame.seq() & 0xFFFFF);
+        Key key = new Key(frame.session(), frame.seq());
         int index = Math.max(0, frame.fragIndex());
         if (index >= MAX_FRAGMENTS) return null; // 越界丢弃，防内存攻击
         boolean more = Flags.has(frame.flags(), Flags.MORE);
@@ -69,7 +73,7 @@ public final class Reassembler {
     }
 
     /** 按 index 升序拼接所有分片（乱序到达也保证字节顺序正确）。 */
-    private byte[] finish(long key, Part part) {
+    private byte[] finish(Key key, Part part) {
         int size = 0;
         for (int i = 0; i < part.expectedTotal; i++) {
             byte[] c = part.chunks.get(i);
@@ -93,9 +97,9 @@ public final class Reassembler {
     }
 
     private void evictOldest() {
-        Long oldest = null;
+        Key oldest = null;
         long min = Long.MAX_VALUE;
-        for (Map.Entry<Long, Part> e : pending.entrySet()) {
+        for (Map.Entry<Key, Part> e : pending.entrySet()) {
             if (e.getValue().createdMs < min) { min = e.getValue().createdMs; oldest = e.getKey(); }
         }
         if (oldest != null) pending.remove(oldest);
